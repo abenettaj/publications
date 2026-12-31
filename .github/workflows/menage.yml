@@ -1,0 +1,24 @@
+name: Menage
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  menage:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          limite=$(date -u -d '2 hours ago' +%s)
+          branches=$(gh api "repos/$R/branches?per_page=100" --jq '.[].name' | grep '^envoi-' || true)
+          for b in $branches; do
+            d=$(gh api "repos/$R/branches/$b" --jq '.commit.commit.committer.date')
+            if [ "$(date -u -d "$d" +%s)" -lt "$limite" ]; then
+              gh api -X DELETE "repos/$R/git/refs/heads/$b"
+              echo "Supprimee : $b"
+            fi
+          done
